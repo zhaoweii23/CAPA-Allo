@@ -34,11 +34,11 @@ class GlobalConfig:
     # Data paths
     PROTEIN_PDB_DIR = "data/raw/extracted_chains/"
     ALLOSTERIC_POCKET_DIR = "data/raw/Allosteric_Pocket/"
-    FEATURE_PKL_DIR = "data/processed/features_allosteric_pkl_saprot/"
+    FEATURE_PKL_DIR = "data/processed/features_allosteric_pkl_saprot_1211_test/"
 
     # Device
     USE_GPU = torch.cuda.is_available()
-    GPU_DEVICE = torch.device('cuda:4' if USE_GPU else 'cpu')
+    GPU_DEVICE = torch.device('cuda:1' if USE_GPU else 'cpu')
 
     # Feature switches
     USE_ESM = True
@@ -50,7 +50,7 @@ class GlobalConfig:
     ESM_SEGMENT_STRIDE = 1024
 
     # SaProt parameters
-    SAPROT_MODEL_PATH = "SaProt_650M_AF2"   # Please confirm the actual path
+    # SAPROT_MODEL_PATH = "SaProt_650M_AF2"   # Please confirm the actual path
 
     # Pocket neighborhood radius
     NEIGHBOR_DISTANCE = 10.0
@@ -176,37 +176,37 @@ class ESM2FeatureExtractor:
 
 
 # ==================== SaProt Feature Extractor ====================
-class SaProtFeatureExtractor:
-    _instance = None
-    _initialized = False
+# class SaProtFeatureExtractor:
+#     _instance = None
+#     _initialized = False
 
-    def __new__(cls, config=None):
-        if cls._instance is None:
-            cls._instance = super(SaProtFeatureExtractor, cls).__new__(cls)
-        return cls._instance
+#     def __new__(cls, config=None):
+#         if cls._instance is None:
+#             cls._instance = super(SaProtFeatureExtractor, cls).__new__(cls)
+#         return cls._instance
 
-    def __init__(self, config=None):
-        if not self._initialized:
-            self.config = config or GlobalConfig()
-            self.device = self.config.GPU_DEVICE
-            logger.info(f"Initializing SaProt model: {self.config.SAPROT_MODEL_PATH} device: {self.device}")
-            self.tokenizer = EsmTokenizer.from_pretrained(self.config.SAPROT_MODEL_PATH)
-            self.model = AutoModel.from_pretrained(self.config.SAPROT_MODEL_PATH)
-            self.model = self.model.to(self.device)
-            self.model.eval()
-            self._initialized = True
+#     def __init__(self, config=None):
+#         if not self._initialized:
+#             self.config = config or GlobalConfig()
+#             self.device = self.config.GPU_DEVICE
+#             # logger.info(f"Initializing SaProt model: {self.config.SAPROT_MODEL_PATH} device: {self.device}")
+#             # self.tokenizer = EsmTokenizer.from_pretrained(self.config.SAPROT_MODEL_PATH)
+#             # self.model = AutoModel.from_pretrained(self.config.SAPROT_MODEL_PATH)
+#             self.model = self.model.to(self.device)
+#             self.model.eval()
+#             self._initialized = True
 
-    def extract_saprot_token_features(self, struc_seq: str) -> np.ndarray:
-        if not struc_seq:
-            return np.zeros((0, self.model.config.hidden_size), dtype=np.float32)
-        inputs = self.tokenizer(struc_seq, return_tensors="pt")
-        inputs = {k: v.to(self.device) for k, v in inputs.items()}
-        with torch.no_grad():
-            outputs = self.model(**inputs, output_hidden_states=True)
-            hidden = outputs.hidden_states[-1][0, 1:-1, :]  # (T, D)
-        # Take even indices as residue embeddings
-        residue_emb = hidden[0::2, :]
-        return residue_emb.cpu().numpy()
+#     def extract_saprot_token_features(self, struc_seq: str) -> np.ndarray:
+#         if not struc_seq:
+#             return np.zeros((0, self.model.config.hidden_size), dtype=np.float32)
+#         inputs = self.tokenizer(struc_seq, return_tensors="pt")
+#         inputs = {k: v.to(self.device) for k, v in inputs.items()}
+#         with torch.no_grad():
+#             outputs = self.model(**inputs, output_hidden_states=True)
+#             hidden = outputs.hidden_states[-1][0, 1:-1, :]  # (T, D)
+#         # Take even indices as residue embeddings
+#         residue_emb = hidden[0::2, :]
+#         return residue_emb.cpu().numpy()
 
 
 # ==================== GVP Internal Coordinate Computation ====================
@@ -917,7 +917,7 @@ class SimpleProteinFeatureExtractor:
         self.config = config or GlobalConfig()
         self.device = self.config.GPU_DEVICE
         self.esm_extractor = ESM2FeatureExtractor(config) if self.config.USE_ESM else None
-        self.saprot_extractor = SaProtFeatureExtractor(config) if self.config.USE_SAPROT else None
+        # self.saprot_extractor = SaProtFeatureExtractor(config) if self.config.USE_SAPROT else None
 
     def _get_esm_embedding(self, sequence: str) -> np.ndarray:
         return self.esm_extractor.extract_esm_token_features(sequence)
@@ -934,21 +934,21 @@ class SimpleProteinFeatureExtractor:
                 break
         return segments
 
-    def _get_segmented_saprot_embeddings(self, struc_seq: str) -> List[np.ndarray]:
-        max_tokens = self.config.ESM_MAX_LEN * 2
-        if max_tokens % 2 != 0:
-            max_tokens += 1
-        stride = max_tokens
-        segments = []
-        for start in range(0, len(struc_seq), stride):
-            end = min(start + max_tokens, len(struc_seq))
-            if end % 2 != 0:
-                end -= 1
-            seg = struc_seq[start:end]
-            segments.append(self.saprot_extractor.extract_saprot_token_features(seg))
-            if end == len(struc_seq):
-                break
-        return segments
+    # def _get_segmented_saprot_embeddings(self, struc_seq: str) -> List[np.ndarray]:
+    #     max_tokens = self.config.ESM_MAX_LEN * 2
+    #     if max_tokens % 2 != 0:
+    #         max_tokens += 1
+    #     stride = max_tokens
+    #     segments = []
+    #     for start in range(0, len(struc_seq), stride):
+    #         end = min(start + max_tokens, len(struc_seq))
+    #         if end % 2 != 0:
+    #             end -= 1
+    #         seg = struc_seq[start:end]
+    #         segments.append(self.saprot_extractor.extract_saprot_token_features(seg))
+    #         if end == len(struc_seq):
+    #             break
+    #     return segments
 
     def _generate_gvp_from_residues(self, residues: List, full_sequence: str, device=None) -> Tuple:
         structure = {'name': "protein", 'seq': full_sequence, 'coords': []}
@@ -990,16 +990,16 @@ class SimpleProteinFeatureExtractor:
                 features['protein_esm'] = None
                 features['protein_esm_segments'] = self._get_segmented_esm_embeddings(full_sequence)
 
-        # 2. SaProt features
-        if self.config.USE_SAPROT:
-            struc_seq = seq_to_high_conf_struc_seq(full_sequence)
-            max_tokens = self.config.ESM_MAX_LEN * 2
-            if len(struc_seq) <= max_tokens:
-                features['protein_saprot'] = self.saprot_extractor.extract_saprot_token_features(struc_seq)
-                features['protein_saprot_segments'] = None
-            else:
-                features['protein_saprot'] = None
-                features['protein_saprot_segments'] = self._get_segmented_saprot_embeddings(struc_seq)
+        # # 2. SaProt features
+        # if self.config.USE_SAPROT:
+        #     struc_seq = seq_to_high_conf_struc_seq(full_sequence)
+        #     max_tokens = self.config.ESM_MAX_LEN * 2
+        #     if len(struc_seq) <= max_tokens:
+        #         features['protein_saprot'] = self.saprot_extractor.extract_saprot_token_features(struc_seq)
+        #         features['protein_saprot_segments'] = None
+        #     else:
+        #         features['protein_saprot'] = None
+        #         features['protein_saprot_segments'] = self._get_segmented_saprot_embeddings(struc_seq)
 
         # 3. Full-length GVP features
         full_protein_gvp, full_graph, full_coords = self._generate_gvp_from_residues(
@@ -1111,7 +1111,7 @@ def main():
         level=logging.INFO,
         format='%(asctime)s - %(levelname)s - %(message)s',
         handlers=[
-            logging.FileHandler('feature_extraction_with_saprot_20260522.log'),
+            logging.FileHandler('feature_extraction_with_saprot_20261211.log'),
             logging.StreamHandler()
         ]
     )
